@@ -2,30 +2,29 @@
 
 Task Planer is an open-source offline task planner for Windows, developed by Chandan Digital. Use it to arrange tasks by priority, plan work in a calendar or timeline, and see what's due on a dashboard. Tasks stay on your PC, and all deadlines follow Indian Standard Time in Kolkata.
 
-[Download the Windows release](https://github.com/ChandanDigital/task-planer/releases/latest) · [Build from source](#build-from-source) · [MIT licence](LICENSE)
+[Install from CMD](#install-from-command-prompt) · [Download the Windows release](https://github.com/ChandanDigital/task-planer/releases/latest) · [Build from source](#build-from-source) · [MIT licence](LICENSE)
 
 ![Task Planer Windows dashboard showing due-date bars, task counts and completion progress](docs/screenshots/dashboard.png)
 
 ## Install on Windows
 
-Use 64-bit Windows 10 or 11 on an x64 processor with the Microsoft Edge WebView2 Runtime. Download the MSI from GitHub Releases, open it, and start **Task Planer** from the Start menu. [Microsoft WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+Use 64-bit Windows 10 or 11 on an x64 processor with the Microsoft Edge WebView2 Runtime. [Microsoft WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
 
 ### Install from Command Prompt
 
-To install without internet, download `install.cmd` and the matching MSI from the same release in advance. Put both files in one folder, open Command Prompt there, and run the helper.
+[Download `install.cmd`](https://github.com/ChandanDigital/task-planer/releases/latest/download/install.cmd). Open Command Prompt in your Downloads folder and run the short command below.
 
 ```bat
-install.cmd
-```
-
-The helper checks the MSI against the SHA-256 checksum built into that release's `install.cmd`. If you want the helper to download the matching MSI from GitHub, use `--download`. `--quiet` hides the setup wizard and `--check` verifies the file without installing it.
-
-```bat
-curl.exe -fL --proto "=https" --proto-redir "=https" -o install.cmd https://github.com/ChandanDigital/task-planer/releases/latest/download/install.cmd
 install.cmd --download --quiet
 ```
 
-If you already have the MSI, you can also call Windows Installer directly. [Microsoft Windows Installer command-line options](https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options)
+The helper downloads the matching MSI, checks its SHA-256 checksum, and installs Task Planer. Open the app from the Start menu after setup finishes.
+
+For offline installation, put `install.cmd` and the matching MSI from the same release in one folder and run `install.cmd` there. Use `install.cmd --check` to verify the local MSI without installing it.
+
+### Install with the Windows MSI
+
+Download the MSI from [GitHub Releases](https://github.com/ChandanDigital/task-planer/releases/latest) and open it. You can also run the MSI directly from Command Prompt. [Microsoft Windows Installer command-line options](https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options)
 
 ```bat
 msiexec.exe /i "Task-Planer-Setup-1.3.0-x64.msi" /quiet /norestart
