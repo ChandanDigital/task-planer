@@ -1162,3 +1162,4 @@ setInterval(refreshClock, 15000);
 window.addEventListener('focus', refreshClock);
 render();
 if (storageError) notify(storageError, true);
+window.chrome?.webview?.postMessage('planner-ready');

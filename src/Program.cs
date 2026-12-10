@@ -54,6 +54,7 @@ internal static class Program
 internal sealed class PlannerWindow : Form
 {
     private const string LocalHost = "task-planer.local";
+    private const string LocalPage = "https://" + LocalHost + "/index.html";
     private readonly WebView2 browser;
     private readonly Label message;
     private bool minimized;
@@ -71,9 +72,10 @@ internal sealed class PlannerWindow : Form
         MinimumSize = new Size(750, 475);
         message = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
             Text = "Opening Task Planer…", ForeColor = Color.FromArgb(24, 42, 32), Font = new Font("Segoe UI", 12f) };
-        browser = new WebView2 { Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = BackColor, AllowExternalDrop = false };
-        Controls.Add(message);
+        browser = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor, AllowExternalDrop = false, TabStop = false };
         Controls.Add(browser);
+        Controls.Add(message);
+        message.BringToFront();
         Load += InitializePlanner;
         Resize += ChangeMemoryTarget;
     }
@@ -86,7 +88,8 @@ internal sealed class PlannerWindow : Form
             {
                 UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "Chandan Digital", "Task Planer Data", "WebView2"),
-                AdditionalBrowserArguments = "--disable-background-networking --disable-component-update --disable-sync --no-first-run"
+                AdditionalBrowserArguments = "--no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND\" " +
+                    "--disable-background-networking --disable-component-update --disable-sync --no-first-run"
             };
             await browser.EnsureCoreWebView2Async();
             if (IsDisposed) return;
@@ -111,10 +114,17 @@ internal sealed class PlannerWindow : Form
             web.PermissionRequested += (s, args) => { args.State = CoreWebView2PermissionState.Deny; };
             web.DownloadStarting += (s, args) => { args.Handled = true; args.Cancel = true; };
             web.WebMessageReceived += ReceivePlannerMessage;
-            web.NavigationCompleted += (s, args) =>
+            web.NavigationCompleted += async (s, args) =>
             {
-                if (args.IsSuccess) { message.Visible = false; browser.Visible = true; browser.BringToFront(); }
-                else ShowMessage("Task Planer could not open its local files. Repair the app from Windows Settings and try again.");
+                if (!args.IsSuccess)
+                    ShowMessage("Task Planer could not open its local files. Repair the app from Windows Settings and try again.");
+                else if (!browser.TabStop)
+                {
+                    // Let the local script signal when it has checked the lock and rendered the correct screen.
+                    await Task.Delay(15000);
+                    if (!IsDisposed && browser.Visible && !browser.TabStop)
+                        ShowMessage("Task Planer could not load its controls. Close the app and reopen it. If it still fails, repair it from Windows Settings.");
+                }
             };
             web.ProcessFailed += (s, args) =>
             {
@@ -123,7 +133,7 @@ internal sealed class PlannerWindow : Form
                     ShowMessage("The planner window stopped responding. Close Task Planer and open it again.");
             };
             web.SetVirtualHostNameToFolderMapping(LocalHost, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app"), CoreWebView2HostResourceAccessKind.Deny);
-            web.Navigate("https://" + LocalHost + "/index.html");
+            web.Navigate(LocalPage);
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -164,11 +174,19 @@ internal sealed class PlannerWindow : Form
 
     private void ReceivePlannerMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if (e.Source != "https://" + LocalHost + "/index.html") return;
+        if (e.Source != LocalPage) return;
         string content;
         try { content = e.TryGetWebMessageAsString(); }
         catch (ArgumentException) { return; }
-        if (content == "app-version") Post("version:" + OfflineUpdate.CurrentVersion.ToString(3));
+        if (content == "planner-ready")
+        {
+            if (!browser.Visible) return;
+            message.Hide();
+            browser.TabStop = true;
+            browser.BringToFront();
+            if (ContainsFocus) browser.Focus();
+        }
+        else if (content == "app-version") Post("version:" + OfflineUpdate.CurrentVersion.ToString(3));
         else if (content == "choose-update" && !checkingUpdate) BeginInvoke(new Action(ChooseUpdate));
         else if (!String.IsNullOrEmpty(content) && content[0] == '{' && Encoding.UTF8.GetByteCount(content) <= 10 * 1024 * 1024)
             SaveBackup(content);

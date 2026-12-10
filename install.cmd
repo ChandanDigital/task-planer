@@ -1,8 +1,8 @@
 @echo off
 setlocal DisableDelayedExpansion
-set "TASK_PLANER_VERSION=1.4.1"
-set "TASK_PLANER_HASH=D2BAFF7F847DBC5A22349CD29406B9DCB2AA1C941635D05F188122D25A00EC86"
-set "TASK_PLANER_ASSET=Task-Planer-Setup-1.4.1-x64.msi"
+set "TASK_PLANER_VERSION=1.4.2"
+set "TASK_PLANER_HASH=DE03F89498ACDCFCD062B31E5497211C1D2CB1FE2883CFC90E7FE058A108C0CC"
+set "TASK_PLANER_ASSET=Task-Planer-Setup-1.4.2-x64.msi"
 set "TASK_PLANER_MSI=%~dp0%TASK_PLANER_ASSET%"
 set "TASK_PLANER_DOWNLOAD="
 set "TASK_PLANER_CHECK="
@@ -55,7 +55,7 @@ if errorlevel 1 (
 set "TASK_PLANER_TEMP_DIR=%TASK_PLANER_TEMP_CANDIDATE%"
 set "TASK_PLANER_MSI=%TASK_PLANER_TEMP_DIR%\%TASK_PLANER_ASSET%"
 echo Downloading Task Planer %TASK_PLANER_VERSION% from GitHub...
-"%SystemRoot%\System32\curl.exe" --proto "=https" --proto-redir "=https" --fail --location --silent --show-error --connect-timeout 15 --max-time 120 --retry 2 --output "%TASK_PLANER_MSI%" "https://github.com/ChandanDigital/task-planer/releases/download/v1.4.1/%TASK_PLANER_ASSET%"
+"%SystemRoot%\System32\curl.exe" --proto "=https" --proto-redir "=https" --fail --location --silent --show-error --connect-timeout 15 --max-time 120 --retry 2 --output "%TASK_PLANER_MSI%" "https://github.com/ChandanDigital/task-planer/releases/download/v1.4.2/%TASK_PLANER_ASSET%"
 if errorlevel 1 goto download_failed
 
 :verify
