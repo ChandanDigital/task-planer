@@ -1,4 +1,4 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')] [string] $Version = '1.3.0')
+param([ValidatePattern('^\d+\.\d+\.\d+$')] [string] $Version = '1.4.0')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $build = Join-Path $root 'build'

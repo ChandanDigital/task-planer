@@ -19,6 +19,7 @@ const iconPaths = {
   left: '<path d="m15 5-7 7 7 7"/>',
   right: '<path d="m9 5 7 7-7 7"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 4v5m4-5v5"/>'
 };
 const key = 'chandan-digital.task-planer.v1';
@@ -51,12 +52,27 @@ const notice = document.querySelector('#notice');
 const headerDate = document.querySelector('#today-label');
 const headerTime = document.querySelector('#ist-clock');
 const taskSearch = document.querySelector('#task-search');
+const plannerMain = document.querySelector('#planner-main');
+const plannerSidebar = document.querySelector('#planner-sidebar');
+const lockScreen = document.querySelector('#lock-screen');
+const unlockForm = document.querySelector('#unlock-form');
+const unlockInput = document.querySelector('#unlock-secret');
+const lockNowButton = document.querySelector('#lock-now');
 let noticeTimer;
 let storageError;
 let data = structuredClone(initialData);
+let vault = null;
+let activeVaultKey = null;
+let storageBusy = false;
 try {
   const saved = localStorage.getItem(key);
-  if (saved !== null) data = validateBackup(JSON.parse(saved));
+  if (saved !== null) {
+    const record = JSON.parse(saved);
+    if (record?.version === vaultVersion) {
+      vault = record;
+      data = null;
+    } else data = validateBackup(record);
+  }
 } catch (error) {
   storageError = 'Task Planer could not open your saved data. Use Import & backup to restore a copy.';
 }
@@ -148,17 +164,23 @@ function notify(message, error = false) {
   notice.hidden = false;
   if (!error) noticeTimer = setTimeout(() => { notice.hidden = true; }, 3400);
 }
-function save(next, restore = false) {
+function locked() { return vault !== null && activeVaultKey === null; }
+
+async function save(next, restore = false) {
+  if (storageBusy || locked()) return false;
   if (storageError && !restore) {
     notify(storageError, true);
     return false;
   }
+  storageBusy = true;
   try {
-    localStorage.setItem(key, JSON.stringify(next));
+    const record = vault ? await sealVault(next, activeVaultKey, vault) : next;
+    localStorage.setItem(key, JSON.stringify(record));
+    if (vault) vault = record;
   } catch (error) {
     notify('Task Planer could not save these changes. Check the space available on this PC.', true);
     return false;
-  }
+  } finally { storageBusy = false; }
   data = next;
   checkNextDeadline(Date.now());
   storageError = undefined;
@@ -341,8 +363,8 @@ function matchingTasks() {
   return sortedTasks(filters.sort).filter(task => matches(task, filters, now) && (!search || detailsOf(task).name.includes(search)) &&
     (!filters.month || task.startDate.slice(5, 7) === filters.month) && (!filters.date || (task.startDate <= filters.date && task.dueDate >= filters.date)));
 }
-function reorderTask(id, target, after = false) {
-  if (view !== 'tasks' || filters.sort !== 'manual') return;
+async function reorderTask(id, target, after = false) {
+  if (locked() || storageBusy || view !== 'tasks' || filters.sort !== 'manual') return;
   const tasks = matchingTasks();
   const from = tasks.findIndex(task => task.id === id);
   if (from < 0) return;
@@ -361,7 +383,7 @@ function reorderTask(id, target, after = false) {
   const reordered = data.tasks.map(task => visible.has(task.id) ? tasks[index++] : task);
   const oldPage = filters.page;
   filters.page = Math.floor(to / PAGE_SIZE);
-  if (save({ ...data, tasks: reordered })) {
+  if (await save({ ...data, tasks: reordered })) {
     workspace.querySelector(`[data-task-grip="${CSS.escape(id)}"]`)?.focus();
     notify(`Moved ${moved.name} to position ${to + 1} of ${tasks.length}.`);
   } else filters.page = oldPage;
@@ -467,6 +489,7 @@ function timelineView() {
 
 function checkNextDeadline(now) {
   nextDeadline = Infinity;
+  if (!data) return;
   for (const task of data.tasks) {
     if (task.completed) continue;
     const due = detailsOf(task).due;
@@ -480,7 +503,7 @@ function refreshClock() {
   const time = headerTimeFormat.format(now);
   if (headerDate.textContent !== caption) headerDate.textContent = caption;
   if (headerTime.textContent !== time) headerTime.textContent = time;
-  if (dialog.open || drag || taskDrag) return;
+  if (locked() || dialog.open || drag || taskDrag) return;
   if (now > nextDeadline || now < lastClockCheck || today !== lastPlannerDay) {
     checkNextDeadline(now);
     if (view === 'tasks') refreshTaskTable();
@@ -494,6 +517,24 @@ function refreshTaskTable() {
   if (table) table.innerHTML = taskTable();
 }
 function render() {
+  const isLocked = locked();
+  const showLock = isLocked && lockScreen.hidden;
+  plannerSidebar.hidden = isLocked;
+  plannerMain.hidden = isLocked;
+  lockScreen.hidden = !isLocked;
+  document.body.classList.toggle('planner-locked', isLocked);
+  if (isLocked) {
+    document.title = 'Task Planer is locked';
+    if (showLock) {
+      unlockForm.reset();
+      document.querySelector('#unlock-label').textContent = vault.mode === 'pin' ? 'PIN' : 'Password';
+      unlockInput.inputMode = vault.mode === 'pin' ? 'numeric' : 'text';
+      refreshUnlockForm();
+      if (!unlockInput.disabled) unlockInput.focus();
+    }
+    return;
+  }
+  lockNowButton.hidden = !vault;
   for (const button of document.querySelectorAll('nav [data-view]')) {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
@@ -504,6 +545,7 @@ function render() {
 }
 
 function openDialog(title, content) {
+  if (locked()) return;
   dialog.setAttribute('aria-labelledby', 'dialog-title');
   dialogBody.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-action="close" aria-label="Close dialog">${icon('close')}</button></div>${content}`;
   if (!dialog.open) dialog.showModal();
@@ -533,7 +575,7 @@ function formError(form, message) {
   error.textContent = message;
   error.hidden = false;
 }
-function submitTask(form) {
+async function submitTask(form) {
   const values = new FormData(form);
   const existing = form.dataset.id;
   const task = { id: existing || crypto.randomUUID(), name: values.get('name').trim(), category: values.get('category'),
@@ -550,7 +592,7 @@ function submitTask(form) {
   });
   if (!additions.every(intervalValid)) return formError(form, 'Some repeat dates go outside the supported date range.');
   const tasks = existing ? data.tasks.map(old => old.id === existing ? task : old) : [...data.tasks, ...additions];
-  if (save({ ...data, tasks })) {
+  if (await save({ ...data, tasks })) {
     dialog.close();
     notify(existing ? 'Task updated.' : `${countText(count)} added.`);
   }
@@ -569,7 +611,7 @@ function categoryDialog() {
 function categoryRows() {
   document.querySelector('#category-rows').innerHTML = categoryDraft.map((item, index) => `<div class="category-row"><input required maxlength="64" aria-label="Category ${index + 1} name" data-cat-name="${index}" value="${escapeHtml(item.name)}"><input type="color" data-cat-color="${index}" aria-label="Category ${index + 1} colour" value="${item.color}"><button type="button" class="icon-button" data-action="remove-category" data-index="${index}" aria-label="Remove category ${index + 1}">${icon('trash')}</button></div>`).join('');
 }
-function submitCategories(form) {
+async function submitCategories(form) {
   const categories = categoryDraft.map(item => ({ ...item, name: item.name.trim() }));
   if (categories.some(item => !item.name) || new Set(categories.map(item => item.name.toLowerCase())).size !== categories.length) return formError(form, 'Give each category a different name.');
   const valid = new Set(categories.map(item => item.id));
@@ -577,7 +619,7 @@ function submitCategories(form) {
   if (filters.category && !valid.has(filters.category)) filters.category = '';
   if (calendar.category && !valid.has(calendar.category)) calendar.category = '';
   if (timeline.category && !valid.has(timeline.category)) timeline.category = '';
-  if (save({ ...data, categories, tasks })) { dialog.close(); notify('Categories saved.'); }
+  if (await save({ ...data, categories, tasks })) { dialog.close(); notify('Categories saved.'); }
 }
 
 function validateBackup(value) {
@@ -665,7 +707,7 @@ function importCSV(text) {
 }
 function dataDialog() {
   openDialog('Import & backup', `<p class="detail">Tasks and categories stay on this PC. Save a backup before moving to another device.</p>
-    <div class="data-block"><h3>Save a backup</h3><p class="detail">Download your tasks and categories as a JSON file.</p><button class="secondary" data-action="export">Save backup</button></div>
+    <div class="data-block"><h3>Save a backup</h3><p class="detail">Export your tasks and categories as a readable JSON file. Keep the file private.</p><button class="secondary" data-action="export">Save backup</button></div>
     <div class="data-block"><h3>Restore a backup</h3><p class="detail">Replace your current planner with one from a Task Planer JSON backup.</p><input id="restore-file" type="file" accept=".json,application/json" hidden><button class="secondary" data-action="pick-restore">Choose backup</button></div>
     <div class="data-block"><h3>Import tasks from a CSV file</h3><p class="detail">In Google Sheets, download the Data tab as a CSV. Use year-month-day or day/month/year for dates. Import adds tasks to your planner.</p><input id="csv-file" type="file" accept=".csv,text/csv" hidden><button class="secondary" data-action="pick-csv">Choose CSV</button></div><p class="form-error" role="alert" hidden></p>`);
 }
@@ -675,6 +717,169 @@ function exportBackup() {
   if (new TextEncoder().encode(backup).length > 10 * 1024 * 1024) return notify('This backup is too large to save.', true);
   window.chrome.webview.postMessage(backup);
 }
+
+const attemptStorageKey = `${key}.unlock-attempts`;
+let memoryAttempts;
+let unlockTimer;
+let unlockError = '';
+
+function lockAttempts() {
+  if (memoryAttempts && memoryAttempts.salt === vault?.salt) return memoryAttempts;
+  try {
+    const prior = JSON.parse(localStorage.getItem(attemptStorageKey));
+    if (prior && prior.salt === vault?.salt && Number.isInteger(prior.count) && prior.count >= 0 &&
+        Number.isFinite(prior.until) && prior.until <= Date.now() + 300000) return prior;
+  } catch (error) {
+    // A missing or damaged attempt counter cannot decrypt protected data.
+  }
+  return { salt: vault?.salt, count: 0, until: 0 };
+}
+
+function recordUnlockFailure() {
+  const count = Math.min(20, lockAttempts().count + 1);
+  const delay = count >= 5 ? Math.min(300000, 30000 * 2 ** (count - 5)) : 0;
+  memoryAttempts = { salt: vault.salt, count, until: Date.now() + delay };
+  try { localStorage.setItem(attemptStorageKey, JSON.stringify(memoryAttempts)); }
+  catch (error) { /* The in-session counter still limits attempts. */ }
+}
+
+function clearUnlockAttempts() {
+  memoryAttempts = undefined;
+  try { localStorage.removeItem(attemptStorageKey); }
+  catch (error) { /* The credential change has already been saved. */ }
+}
+
+function refreshUnlockForm() {
+  clearTimeout(unlockTimer);
+  if (!locked()) return;
+  const valid = validVault(vault);
+  const wait = Math.ceil((lockAttempts().until - Date.now()) / 1000);
+  const error = unlockForm.querySelector('.form-error');
+  const submit = unlockForm.querySelector('button[type="submit"]');
+  const message = !valid ? 'The saved protected data could not be read.' : wait > 0 ? `Too many attempts. Try again in ${wait} seconds.` : unlockError;
+  error.hidden = !message;
+  error.textContent = message;
+  unlockInput.disabled = submit.disabled = storageBusy || !valid || wait > 0;
+  submit.textContent = storageBusy ? 'Checking…' : 'Unlock';
+  if (wait > 0 && valid) unlockTimer = setTimeout(refreshUnlockForm, 1000);
+}
+
+async function unlockPlanner() {
+  if (!locked() || storageBusy || !validVault(vault) || lockAttempts().until > Date.now()) return;
+  const credential = unlockInput.value;
+  unlockInput.value = '';
+  unlockError = '';
+  storageBusy = true;
+  refreshUnlockForm();
+  try {
+    const opened = await openVault(vault, credential);
+    data = validateBackup(opened.planner);
+    activeVaultKey = opened.key;
+    clearUnlockAttempts();
+    checkNextDeadline(Date.now());
+    render();
+    workspace.querySelector('h1')?.setAttribute('tabindex', '-1');
+    workspace.querySelector('h1')?.focus();
+  } catch (error) {
+    recordUnlockFailure();
+    unlockError = vault.mode === 'pin' ? 'Could not unlock. Check your PIN and try again.' : 'Could not unlock. Check your password and try again.';
+  } finally {
+    storageBusy = false;
+    refreshUnlockForm();
+    if (locked() && !unlockInput.disabled) unlockInput.focus();
+  }
+}
+
+function lockPlanner() {
+  if (!vault || locked() || storageBusy) return;
+  cancelAnimationFrame(searchFrame);
+  clearDrag();
+  if (dialog.open) dialog.close();
+  dialogBody.replaceChildren();
+  workspace.replaceChildren();
+  pendingImport = undefined;
+  categoryDraft = [];
+  activeVaultKey = null;
+  data = null;
+  sortedSource = undefined;
+  sortedLists.clear();
+  Object.assign(filters, defaultFilters);
+  taskSearch.value = '';
+  notice.textContent = '';
+  notice.hidden = true;
+  unlockError = '';
+  view = 'dashboard';
+  render();
+  window.scrollTo(0, 0);
+}
+
+function appLockDialog(remove = false) {
+  if (storageError) return notify(storageError, true);
+  const currentType = vault?.mode === 'pin' ? 'PIN' : 'password';
+  const current = vault ? field(`Current ${currentType}`, `<input name="current" type="password" autocomplete="off" inputmode="${vault.mode === 'pin' ? 'numeric' : 'text'}" maxlength="512" required autofocus>`) : '';
+  const mode = vault?.mode || 'pin';
+  const credentials = remove ? '' : `
+    ${field('Lock type', `<select name="lock-mode">${option('pin', 'PIN', mode)}${option('password', 'Password', mode)}</select>`)}
+    ${field('New credential', `<input name="credential" type="password" autocomplete="off" maxlength="512" required ${vault ? '' : 'autofocus'} aria-describedby="credential-help">`)}
+    ${field('Confirm credential', '<input name="confirm" type="password" autocomplete="off" maxlength="512" required>')}
+    <p class="detail" id="credential-help"></p>`;
+  const caption = remove ? 'Enter your current credential to remove the lock.' : vault ?
+    'Change your credential or lock the planner now.' :
+    'Your planner will ask for your credential each time you open it. Keep your credential safe so you can unlock your tasks.';
+  const action = remove ? 'Remove lock' : vault ? 'Save changes' : 'Enable lock';
+  openDialog(remove ? 'Remove app lock' : 'App lock', `<p class="detail lock-intro">${caption}</p>
+    <form id="credential-form"${remove ? ' data-remove="true"' : ''}><div class="fields">${current}${credentials}</div>
+    <p class="form-error" role="alert" hidden></p>
+    ${vault && !remove ? '<div class="lock-options"><button type="button" class="secondary" data-action="lock-now">Lock now</button><button type="button" class="text-button" data-action="lock-remove">Remove lock</button></div>' : ''}
+    <div class="dialog-actions"><button type="button" class="secondary" data-action="close">Cancel</button><button class="primary" type="submit">${action}</button></div></form>`);
+  if (!remove) updateCredentialFields(document.querySelector('#credential-form'));
+}
+
+function updateCredentialFields(form) {
+  const pin = form.elements['lock-mode'].value === 'pin';
+  for (const name of ['credential', 'confirm']) form.elements[name].inputMode = pin ? 'numeric' : 'text';
+  form.querySelector('#credential-help').textContent = pin ? 'Use 6 to 64 digits.' : 'Use at least 6 characters. A longer password gives better protection.';
+}
+
+async function saveCredential(form) {
+  const values = new FormData(form);
+  const remove = form.dataset.remove === 'true';
+  const mode = values.get('lock-mode');
+  const credential = values.get('credential');
+  if (!remove) {
+    if (!validCredential(mode, credential)) return formError(form, mode === 'pin' ? 'Enter a PIN with 6 to 64 digits.' : 'Enter a password with 6 to 256 characters.');
+    if (credential !== values.get('confirm')) return formError(form, 'The two entries do not match.');
+  }
+  storageBusy = true;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    if (vault) {
+      try { await openVault(vault, values.get('current')); }
+      catch (error) {
+        form.elements.current.value = '';
+        form.elements.current.focus();
+        return formError(form, 'The current credential could not unlock the planner.');
+      }
+    }
+    const updated = remove ? null : await createVault(data, mode, credential);
+    localStorage.setItem(key, JSON.stringify(updated ? updated.record : data));
+    vault = updated?.record || null;
+    activeVaultKey = updated?.key || null;
+    clearUnlockAttempts();
+    form.reset();
+    dialog.close();
+    dialogBody.replaceChildren();
+    render();
+    notify(remove ? 'App lock removed.' : 'App lock saved.');
+  } catch (error) {
+    formError(form, 'Task Planer could not save the lock settings.');
+  } finally {
+    storageBusy = false;
+    button.disabled = false;
+  }
+}
+
 function updateDialog() {
   openDialog('App updates', `<p class="detail" id="app-version">Checking installed version…</p>
     <div class="data-block"><h3>Install a local update</h3><p class="detail">Choose a signed Task Planer update file ending in .tpu. Your tasks stay on this PC.</p>
@@ -730,9 +935,9 @@ function changeView(next) {
   render();
   window.scrollTo(0, 0);
 }
-function handleClick(event) {
+async function handleClick(event) {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button || locked() || storageBusy) return;
   if (button.dataset.view) { changeView(button.dataset.view); return; }
   const { action, id, date, index } = button.dataset;
   const task = id ? data.tasks.find(item => item.id === id) : undefined;
@@ -761,8 +966,8 @@ function handleClick(event) {
     case 'new': taskDialog(undefined, date); break;
     case 'edit': if (task) taskDialog(task); break;
     case 'delete': if (task) confirmDelete(task); break;
-    case 'confirm-delete': if (task && save({ ...data, tasks: data.tasks.filter(item => item.id !== id) })) { dialog.close(); notify('Task deleted.'); } break;
-    case 'toggle': if (task && save({ ...data, tasks: data.tasks.map(item => item.id === id ? { ...item, completed: !item.completed } : item) })) notify(task.completed ? 'Task reopened.' : 'Task completed.'); break;
+    case 'confirm-delete': if (task && await save({ ...data, tasks: data.tasks.filter(item => item.id !== id) })) { dialog.close(); notify('Task deleted.'); } break;
+    case 'toggle': if (task && await save({ ...data, tasks: data.tasks.map(item => item.id === id ? { ...item, completed: !item.completed } : item) })) notify(task.completed ? 'Task reopened.' : 'Task completed.'); break;
     case 'categories': categoryDialog(); break;
     case 'add-category':
       categoryDraft.push({ id: crypto.randomUUID(), name: '', color: colors[categoryDraft.length % colors.length] });
@@ -772,13 +977,16 @@ function handleClick(event) {
     case 'remove-category': categoryDraft.splice(Number(index), 1); categoryRows(); break;
     case 'close': dialog.close(); break;
     case 'data': dataDialog(); break;
+    case 'app-lock': appLockDialog(); break;
+    case 'lock-now': lockPlanner(); break;
+    case 'lock-remove': appLockDialog(true); break;
     case 'updates': updateDialog(); break;
     case 'pick-update': window.chrome.webview.postMessage('choose-update'); break;
     case 'export': exportBackup(); break;
     case 'pick-restore': document.querySelector('#restore-file').click(); break;
     case 'pick-csv': document.querySelector('#csv-file').click(); break;
     case 'confirm-import':
-      if (pendingImport && save(pendingImport.next, pendingImport.restore)) {
+      if (pendingImport && await save(pendingImport.next, pendingImport.restore)) {
         dialog.close();
         notify(pendingImport.restore ? 'Backup restored.' : `${countText(pendingImport.count)} imported.`);
         pendingImport = undefined;
@@ -789,8 +997,9 @@ function handleClick(event) {
   }
 }
 document.addEventListener('click', handleClick);
+dialog.addEventListener('cancel', event => { if (storageBusy) event.preventDefault(); });
 document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || dialog.open) return;
+  if (event.defaultPrevented || dialog.open || locked() || storageBusy) return;
   if (event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'f') {
     event.preventDefault();
     taskSearch.focus();
@@ -806,11 +1015,15 @@ document.addEventListener('keydown', event => {
 });
 document.addEventListener('submit', event => {
   event.preventDefault();
+  if (event.target === unlockForm && locked()) { void unlockPlanner(); return; }
+  if (locked() || storageBusy) return;
+  if (event.target.id === 'credential-form') { void saveCredential(event.target); return; }
   if (event.target.id === 'task-form') submitTask(event.target);
   if (event.target.id === 'category-form') submitCategories(event.target);
 });
 let searchFrame;
 document.addEventListener('input', event => {
+  if (locked() || storageBusy) return;
   const input = event.target;
   if (input.dataset.filter === 'search') {
     if (view !== 'tasks') {
@@ -827,7 +1040,9 @@ document.addEventListener('input', event => {
   if (input.dataset.catColor !== undefined) categoryDraft[input.dataset.catColor].color = input.value;
 });
 document.addEventListener('change', event => {
+  if (locked() || storageBusy) return;
   const input = event.target;
+  if (input.name === 'lock-mode') updateCredentialFields(input.form);
   if (input.id === 'dashboard-range') { range = input.value; render(); document.querySelector('#dashboard-range').focus(); }
   if (input.dataset.filter && input.dataset.filter !== 'search') {
     filters[input.dataset.filter] = input.value;
@@ -860,6 +1075,7 @@ function setOrderMark(target, side) {
   if (orderMark) target.classList.add(side);
 }
 workspace.addEventListener('dragstart', event => {
+  if (locked() || storageBusy) { event.preventDefault(); return; }
   const grip = event.target.closest('[data-task-grip]');
   if (grip && view === 'tasks' && filters.sort === 'manual') {
     const row = grip.closest('[data-order-row]');
@@ -911,7 +1127,8 @@ function clearDrag() {
   for (const cell of workspace.querySelectorAll('.drag-target')) cell.classList.remove('drag-target');
 }
 workspace.addEventListener('dragend', clearDrag);
-workspace.addEventListener('drop', event => {
+workspace.addEventListener('drop', async event => {
+  if (locked() || storageBusy) { clearDrag(); return; }
   if (taskDrag) {
     const id = taskDrag.id;
     const target = event.target.closest('[data-order-row], [data-drop-page]');
@@ -930,12 +1147,13 @@ workspace.addEventListener('drop', event => {
   event.preventDefault();
   const task = data.tasks.find(item => item.id === drag.id);
   const difference = Math.round((Date.parse(day) - Date.parse(drag.day)) / DAY_MS);
-  if (task && difference) {
-    const changed = drag.resize ? { ...task, dueDate: day } : { ...task, startDate: addDays(task.startDate, difference), dueDate: addDays(task.dueDate, difference) };
-    if (!intervalValid(changed)) notify('Set the due date at or after the start date.', true);
-    else if (save({ ...data, tasks: data.tasks.map(item => item.id === task.id ? changed : item) })) notify(drag.resize ? 'Due date updated.' : 'Task moved.');
-  }
+  const resize = drag.resize;
   clearDrag();
+  if (task && difference) {
+    const changed = resize ? { ...task, dueDate: day } : { ...task, startDate: addDays(task.startDate, difference), dueDate: addDays(task.dueDate, difference) };
+    if (!intervalValid(changed)) notify('Set the due date at or after the start date.', true);
+    else if (await save({ ...data, tasks: data.tasks.map(item => item.id === task.id ? changed : item) })) notify(resize ? 'Due date updated.' : 'Task moved.');
+  }
 });
 for (const element of document.querySelectorAll('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
 checkNextDeadline(lastClockCheck);

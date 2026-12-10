@@ -28,6 +28,15 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { --outer: 14px; margin: 0; padding: var(--outer); min-height: 100vh; display: grid; align-items: start; grid-template-columns: 204px minmax(0, 1fr); gap: 14px; }
+body.planner-locked { grid-template-columns: minmax(0, 1fr); place-items: center; }
+.lock-screen { width: min(100%, 420px); }
+.lock-card { display: grid; gap: 12px; padding: 28px; border: 1px solid var(--border); border-radius: 21px; background: var(--paper); }
+.lock-card h1 { font-size: clamp(26px, 5vw, 35px); }
+.lock-card .fields { margin-top: 8px; }
+.lock-card .primary { margin-top: 3px; }
+.lock-intro { margin-bottom: 12px; }
+.lock-options { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+button:disabled { cursor: default; opacity: .62; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }

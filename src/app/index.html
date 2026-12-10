@@ -6,10 +6,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
   <title>Task Planer</title>
   <link rel="stylesheet" href="app.css">
+  <script src="lock.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
-  <aside class="sidebar">
+  <aside class="sidebar" id="planner-sidebar" hidden>
     <div class="brand">
       <img class="brand-icon" src="icon.png" alt="" width="42" height="42">
       <strong>Task Planer</strong>
@@ -23,6 +24,7 @@
     <div class="sidebar-bottom">
       <button data-action="categories" aria-label="Categories" title="Categories"><span data-icon="tag"></span><span class="nav-label">Categories</span></button>
       <button data-action="data" aria-label="Import &amp; backup" title="Import &amp; backup"><span data-icon="data"></span><span class="nav-label">Import &amp; backup</span></button>
+      <button data-action="app-lock" aria-label="App lock" title="App lock"><span data-icon="lock"></span><span class="nav-label">App lock</span></button>
       <button data-action="updates" aria-label="App updates" title="App updates"><span data-icon="update"></span><span class="nav-label">App updates</span></button>
     </div>
     <div class="sidebar-footer">
@@ -30,15 +32,28 @@
       <div class="credit">Developed by <strong title="chandandigital.com">Chandan Digital</strong></div>
     </div>
   </aside>
-  <main>
+  <main id="planner-main" hidden>
     <header class="topbar">
       <div class="search-box"><span data-icon="search"></span><input id="task-search" type="search" data-filter="search" aria-label="Search tasks" placeholder="Search tasks" aria-keyshortcuts="Control+F"><kbd aria-hidden="true">Ctrl F</kbd></div>
       <div class="topbar-actions">
         <div class="header-date"><span id="today-label"></span><span class="timezone" title="Indian Standard Time (UTC+05:30)"><time id="ist-clock"></time> IST · Kolkata</span></div>
+        <button class="icon-button" id="lock-now" data-action="lock-now" aria-label="Lock now" title="Lock now" hidden><span data-icon="lock"></span></button>
         <button class="primary new-task" data-action="new"><span data-icon="plus"></span>New task</button>
       </div>
     </header>
     <section id="workspace" class="workspace"></section>
+  </main>
+  <main class="lock-screen" id="lock-screen" hidden>
+    <section class="lock-card" aria-labelledby="lock-heading">
+      <img class="brand-icon" src="icon.png" alt="" width="42" height="42">
+      <h1 id="lock-heading">Task Planer is locked</h1>
+      <p class="detail" id="unlock-message">Enter your PIN or password to open your planner.</p>
+      <form id="unlock-form" class="fields">
+        <label class="field" for="unlock-secret"><span id="unlock-label">PIN or password</span><input type="password" id="unlock-secret" name="credential" autocomplete="off" maxlength="512" required></label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="primary" type="submit">Unlock</button>
+      </form>
+    </section>
   </main>
   <dialog id="dialog"><div id="dialog-body"></div></dialog>
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>

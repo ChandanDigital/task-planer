@@ -27,7 +27,7 @@ For offline installation, put `install.cmd` and the matching MSI from the same r
 Download the MSI from [GitHub Releases](https://github.com/ChandanDigital/task-planer/releases/latest) and open it. You can also run the MSI directly from Command Prompt. [Microsoft Windows Installer command-line options](https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options)
 
 ```bat
-msiexec.exe /i "Task-Planer-Setup-1.3.0-x64.msi" /quiet /norestart
+msiexec.exe /i "Task-Planer-Setup-1.4.0-x64.msi" /quiet /norestart
 ```
 
 ### Update an existing installation offline
@@ -41,12 +41,19 @@ Download the signed `.tpu` file to your PC. In Task Planer, open **App updates â
 - **Calendar and Timeline** help you spot overlaps and move tasks between dates. Set a daily, weekly or monthly repeat when you create a task.
 - **Import & backup** imports a task CSV and saves or restores a local JSON backup. CSV dates can use `YYYY-MM-DD` or `DD/MM/YYYY`.
 - **Kolkata time** controls today's date, default task dates and overdue status, even if Windows uses another time zone.
+- **App lock** protects the planner with a PIN of 6 or more digits or a password of 6 or more characters.
+
+## Lock your planner
+
+Open **App lock** in the sidebar, choose **PIN** or **Password**, and enter it twice. Task Planer asks for it when you reopen the app. Use **Lock now** to lock the planner while the window is open. You can change or remove the lock after entering the current credential.
+
+When you turn on the lock, Task Planer encrypts your saved planner on this PC. Keep your credential safe. Task Planer cannot recover protected tasks if you forget it. Exported JSON backups contain readable task data, so keep those files private.
 
 ![Task Planer Task Manager with dotted drag handles, manual order controls and task filters](docs/screenshots/task-manager.png)
 
 ## Local data and release verification
 
-Task Planer keeps the planner in a WebView2 profile under `%LOCALAPPDATA%\Chandan Digital\Task Planer Data`. The app uses Windows account permissions for that folder. JSON backups and the stored planner have no app-level encryption, so keep copies where you keep your other private files. The planner itself works offline. The optional CMD download contacts GitHub.
+Task Planer keeps the planner in a WebView2 profile under `%LOCALAPPDATA%\Chandan Digital\Task Planer Data`. The app uses Windows account permissions for that folder. With the optional lock enabled, Task Planer uses PBKDF2 and AES-GCM to protect the saved planner. The planner itself works offline. The optional CMD download contacts GitHub.
 
 The standalone MSI is unsigned. The offline updater checks `.tpu` files with the Task Planer release public key. Only the public key is part of the repository. The release includes a `SHA256SUMS.txt` file for independent comparison.
 
@@ -61,6 +68,8 @@ powershell.exe -NoProfile -File .\build.ps1
 ```
 
 The build downloads the pinned Microsoft WebView2 SDK and WiX binaries, checks their SHA-256 hashes, and writes the local MSI and a matching CMD helper to `dist`. Run `dist\install.cmd` for a local build. The desktop host and update verifier live in `src`, the interface lives in `src/app`, and the Windows Installer definition lives in `installer`.
+
+Run the lock format tests with `node --test tests/lock.test.cjs` on Node.js 20 or later.
 
 ## Licence
 
