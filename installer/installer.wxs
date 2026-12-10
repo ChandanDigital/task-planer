@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Task Planer" Language="1033" Version="$(var.Version)" Manufacturer="Chandan Digital" UpgradeCode="73A77D09-A46D-4710-B4BD-7C3BC75FEF34">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Task Planer is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="PlannerIcon" SourceFile="$(var.Stage)\TaskPlaner.ico" />
+    <Property Id="ARPPRODUCTICON" Value="PlannerIcon" />
+    <Property Id="ARPCOMMENTS" Value="Offline task planning by Chandan Digital" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="SAVEDINSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="FindPreviousFolder" Root="HKCU" Key="Software\Chandan Digital\Task Planer" Name="InstallDir" Type="raw" Win64="yes" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[SAVEDINSTALLFOLDER]" Before="CostFinalize" Sequence="both">SAVEDINSTALLFOLDER AND NOT INSTALLFOLDER</SetProperty>
+    <UIRef Id="WixUI_InstallDir" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="10">NOT Installed</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10">1</Publish>
+    </UI>
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.SetupInfo)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.SetupDialog)" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.SetupBanner)" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="CDROOT" Name="Chandan Digital">
+          <Directory Id="INSTALLFOLDER" Name="Task Planer">
+            <Component Id="ApplicationBinaries" Guid="AA22BCA6-4FEB-48AC-A16D-84A2B8A2F927" Win64="yes">
+              <File Id="PlannerExe" Source="$(var.Stage)\TaskPlaner.exe" />
+              <File Id="CoreDll" Source="$(var.Stage)\Microsoft.Web.WebView2.Core.dll" />
+              <File Id="WinFormsDll" Source="$(var.Stage)\Microsoft.Web.WebView2.WinForms.dll" />
+              <File Id="LoaderDll" Source="$(var.Stage)\WebView2Loader.dll" />
+              <File Id="WebViewLicense" Source="$(var.Stage)\WebView2-LICENSE.txt" />
+              <File Id="WebViewNotices" Source="$(var.Stage)\WebView2-NOTICE.txt" />
+              <RegistryValue Root="HKCU" Key="Software\Chandan Digital\Task Planer" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+              <RemoveFolder Id="RemoveInstall" On="uninstall" />
+              <RemoveFolder Id="RemoveEmptyVendorFolder" Directory="CDROOT" On="uninstall" />
+            </Component>
+            <Directory Id="APPDIR" Name="app">
+              <Component Id="PlannerInterface" Guid="8D2DE7A6-C31B-41AB-9024-9ED3C310D93D" Win64="yes">
+                <File Id="PlannerHtml" Source="$(var.Stage)\app\index.html" />
+                <RegistryValue Root="HKCU" Key="Software\Chandan Digital\Task Planer" Name="Interface" Type="integer" Value="1" KeyPath="yes" />
+                <RemoveFolder Id="RemoveApp" On="uninstall" />
+              </Component>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="PlannerShortcut" Guid="A2CB5C7C-FC89-4728-A8CE-1FA4DF72612B" Win64="yes">
+          <Shortcut Id="StartPlanner" Name="Task Planer" Description="Task Planer developed by Chandan Digital" Target="[INSTALLFOLDER]TaskPlaner.exe" WorkingDirectory="INSTALLFOLDER" Icon="PlannerIcon" />
+          <RegistryValue Root="HKCU" Key="Software\Chandan Digital\Task Planer" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="TaskPlaner" Title="Task Planer" Level="1">
+      <ComponentRef Id="ApplicationBinaries" />
+      <ComponentRef Id="PlannerInterface" />
+      <ComponentRef Id="PlannerShortcut" />
+    </Feature>
+  </Product>
+</Wix>

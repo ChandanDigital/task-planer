@@ -1,0 +1,14 @@
+/build/
+/dist/
+__pycache__/
+*.pyc
+*.msi
+*.tpu
+*.dpapi
+*.pfx
+*.p12
+*.pem
+*.snk
+*.log
+.env
+.env.*

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+  <title>Task Planer</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brand-icon" src="icon.png" alt="" width="42" height="42">
+      <strong>Task Planer</strong>
+    </div>
+    <nav aria-label="Planner views">
+      <button data-view="dashboard" aria-label="Dashboard" title="Dashboard"><span data-icon="dashboard"></span><span class="nav-label">Dashboard</span></button>
+      <button data-view="tasks" aria-label="Task Manager" title="Task Manager"><span data-icon="tasks"></span><span class="nav-label">Task Manager</span></button>
+      <button data-view="calendar" aria-label="Calendar" title="Calendar"><span data-icon="calendar"></span><span class="nav-label">Calendar</span></button>
+      <button data-view="timeline" aria-label="Timeline" title="Timeline"><span data-icon="timeline"></span><span class="nav-label">Timeline</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <button data-action="categories" aria-label="Categories" title="Categories"><span data-icon="tag"></span><span class="nav-label">Categories</span></button>
+      <button data-action="data" aria-label="Import &amp; backup" title="Import &amp; backup"><span data-icon="data"></span><span class="nav-label">Import &amp; backup</span></button>
+      <button data-action="updates" aria-label="App updates" title="App updates"><span data-icon="update"></span><span class="nav-label">App updates</span></button>
+    </div>
+    <div class="sidebar-footer">
+      <div class="offline-label"><span></span>Stored on this PC</div>
+      <div class="credit">Developed by <strong title="chandandigital.com">Chandan Digital</strong></div>
+    </div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div class="search-box"><span data-icon="search"></span><input id="task-search" type="search" data-filter="search" aria-label="Search tasks" placeholder="Search tasks" aria-keyshortcuts="Control+F"><kbd aria-hidden="true">Ctrl F</kbd></div>
+      <div class="topbar-actions">
+        <div class="header-date"><span id="today-label"></span><span class="timezone" title="Indian Standard Time (UTC+05:30)"><time id="ist-clock"></time> IST · Kolkata</span></div>
+        <button class="primary new-task" data-action="new"><span data-icon="plus"></span>New task</button>
+      </div>
+    </header>
+    <section id="workspace" class="workspace"></section>
+  </main>
+  <dialog id="dialog"><div id="dialog-body"></div></dialog>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
