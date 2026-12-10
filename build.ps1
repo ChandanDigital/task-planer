@@ -1,4 +1,4 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')] [string] $Version = '1.4.0')
+param([ValidatePattern('^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,4})$')] [string] $Version = '1.4.1')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $build = Join-Path $root 'build'
@@ -10,6 +10,10 @@ $installer = Join-Path $root 'installer'
 $dist = Join-Path $root 'dist'
 $output = Join-Path $dist "Task-Planer-Setup-$Version-x64.msi"
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$msiVersion = [version]$Version
+if ($msiVersion.Major -gt 255 -or $msiVersion.Minor -gt 255 -or $msiVersion.Build -gt 65535) {
+    throw 'Windows Installer supports versions up to 255.255.65535.'
+}
 
 function Get-VerifiedArchive([string] $Url, [string] $Name, [string] $Sha256) {
     $file = Join-Path $build $Name
@@ -51,7 +55,10 @@ $versionFile = Join-Path $build 'AssemblyVersion.cs'
     "/win32manifest:$source\Planner.manifest" "/out:$payload\TaskPlaner.exe" "$source\Program.cs" "$source\OfflineUpdate.cs" $versionFile
 if ($LASTEXITCODE) { throw 'The Windows app did not compile.' }
 
-& "$wix\candle.exe" -nologo -arch x64 "-dStage=$payload" "-dVersion=$Version" "-dSetupInfo=$installer\setup-info.rtf" `
+# MSI needs a new product code for each new version. A rebuild of the same version keeps its identity.
+$productCode = python -c "import sys, uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, 'https://github.com/ChandanDigital/task-planer/msi/x64/' + sys.argv[1]))" $Version
+if ($LASTEXITCODE -or !$productCode) { throw 'Could not generate the Windows Installer product code.' }
+& "$wix\candle.exe" -nologo -arch x64 "-dStage=$payload" "-dVersion=$Version" "-dProductCode=$productCode" "-dSetupInfo=$installer\setup-info.rtf" `
     "-dSetupDialog=$build\setup-dialog.bmp" "-dSetupBanner=$build\setup-banner.bmp" -out "$build\installer.wixobj" "$installer\installer.wxs"
 if ($LASTEXITCODE) { throw 'The MSI definition did not compile.' }
 & "$wix\light.exe" -nologo -ext WixUIExtension -spdb -sice:ICE91 -out $output "$build\installer.wixobj"

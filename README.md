@@ -27,12 +27,14 @@ For offline installation, put `install.cmd` and the matching MSI from the same r
 Download the MSI from [GitHub Releases](https://github.com/ChandanDigital/task-planer/releases/latest) and open it. You can also run the MSI directly from Command Prompt. [Microsoft Windows Installer command-line options](https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options)
 
 ```bat
-msiexec.exe /i "Task-Planer-Setup-1.4.0-x64.msi" /quiet /norestart
+msiexec.exe /i "Task-Planer-Setup-1.4.1-x64.msi" /quiet /norestart
 ```
 
 ### Update an existing installation offline
 
-Download the signed `.tpu` file to your PC. In Task Planer, open **App updates → Choose update file**. The app verifies the update signature, installer checksum, product identity, and version before opening Windows Setup. If your copy predates the updater, install the current MSI over it.
+Close Task Planer and run the newer MSI, or download the latest `install.cmd` and run `install.cmd --download --quiet`. Setup updates your existing copy in its current folder, with one Start menu shortcut. Your tasks, categories, saved order, and app lock stay in your Windows profile.
+
+You can also download the signed `.tpu` file and open **App updates → Choose update file** in Task Planer. The app checks the signature, checksum, product identity, and version before opening Windows Setup.
 
 ## Plan and reorder tasks
 

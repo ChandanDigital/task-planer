@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="Task Planer" Language="1033" Version="$(var.Version)" Manufacturer="Chandan Digital" UpgradeCode="73A77D09-A46D-4710-B4BD-7C3BC75FEF34">
+  <Product Id="$(var.ProductCode)" Name="Task Planer" Language="1033" Version="$(var.Version)" Manufacturer="Chandan Digital" UpgradeCode="73A77D09-A46D-4710-B4BD-7C3BC75FEF34">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" />
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Task Planer is already installed." />
+    <MajorUpgrade Schedule="afterInstallExecute" DowngradeErrorMessage="A newer version of Task Planer is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="PlannerIcon" SourceFile="$(var.Stage)\TaskPlaner.ico" />
     <Property Id="ARPPRODUCTICON" Value="PlannerIcon" />
@@ -11,11 +11,13 @@
     <Property Id="SAVEDINSTALLFOLDER" Secure="yes">
       <RegistrySearch Id="FindPreviousFolder" Root="HKCU" Key="Software\Chandan Digital\Task Planer" Name="InstallDir" Type="raw" Win64="yes" />
     </Property>
-    <SetProperty Id="INSTALLFOLDER" Value="[SAVEDINSTALLFOLDER]" Before="CostFinalize" Sequence="both">SAVEDINSTALLFOLDER AND NOT INSTALLFOLDER</SetProperty>
+    <SetProperty Id="INSTALLFOLDER" Value="[SAVEDINSTALLFOLDER]" Before="CostFinalize" Sequence="both">SAVEDINSTALLFOLDER AND (WIX_UPGRADE_DETECTED OR NOT INSTALLFOLDER)</SetProperty>
     <UIRef Id="WixUI_InstallDir" />
     <UI>
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="10">NOT Installed</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="10">NOT Installed AND NOT WIX_UPGRADE_DETECTED</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="11">WIX_UPGRADE_DETECTED</Publish>
       <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10">1</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="11">WIX_UPGRADE_DETECTED</Publish>
     </UI>
     <WixVariable Id="WixUILicenseRtf" Value="$(var.SetupInfo)" />
     <WixVariable Id="WixUIDialogBmp" Value="$(var.SetupDialog)" />
