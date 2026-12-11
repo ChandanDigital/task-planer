@@ -27,7 +27,7 @@ For offline installation, put `install.cmd` and the matching MSI from the same r
 Download the MSI from [GitHub Releases](https://github.com/ChandanDigital/task-planer/releases/latest) and open it. You can also run the MSI directly from Command Prompt. [Microsoft Windows Installer command-line options](https://learn.microsoft.com/en-us/windows/win32/msi/standard-installer-command-line-options)
 
 ```bat
-msiexec.exe /i "Task-Planer-Setup-1.4.1-x64.msi" /quiet /norestart
+msiexec.exe /i "Task-Planer-Setup-1.4.3-x64.msi" /quiet /norestart
 ```
 
 ### Update an existing installation offline
@@ -38,7 +38,7 @@ You can also download the signed `.tpu` file and open **App updates → Choose u
 
 ## Plan and reorder tasks
 
-- **Task Manager** lets you search, filter and sort tasks. Pick **Manual order** to drag a task by its dotted handle. You can also use the arrow buttons beside the handle or press Up and Down while the handle has focus. The app keeps your order when you close it.
+- **Task Manager** puts new tasks at the top in **Manual order**. Drag a task by its dotted handle, use the arrow buttons, or press Up and Down while the handle has focus. The app keeps your order when you close it.
 - **Dashboard** shows due dates, completion, category counts and planned hours.
 - **Calendar and Timeline** help you spot overlaps and move tasks between dates. Set a daily, weekly or monthly repeat when you create a task.
 - **Import & backup** imports a task CSV and saves or restores a local JSON backup. CSV dates can use `YYYY-MM-DD` or `DD/MM/YYYY`.

@@ -166,7 +166,7 @@ function notify(message, error = false) {
 }
 function locked() { return vault !== null && activeVaultKey === null; }
 
-async function save(next, restore = false) {
+async function save(next, restore = false, newTasks = false) {
   if (storageBusy || locked()) return false;
   if (storageError && !restore) {
     notify(storageError, true);
@@ -185,6 +185,7 @@ async function save(next, restore = false) {
   checkNextDeadline(Date.now());
   storageError = undefined;
   notice.hidden = true;
+  if (newTasks && filters.sort === 'manual') filters.page = 0;
   render();
   return true;
 }
@@ -591,8 +592,8 @@ async function submitTask(form) {
     return { ...task, id: crypto.randomUUID(), startDate: shift(task.startDate), dueDate: shift(task.dueDate) };
   });
   if (!additions.every(intervalValid)) return formError(form, 'Some repeat dates go outside the supported date range.');
-  const tasks = existing ? data.tasks.map(old => old.id === existing ? task : old) : [...data.tasks, ...additions];
-  if (await save({ ...data, tasks })) {
+  const tasks = existing ? data.tasks.map(old => old.id === existing ? task : old) : [...additions, ...data.tasks];
+  if (await save({ ...data, tasks }, false, !existing)) {
     dialog.close();
     notify(existing ? 'Task updated.' : `${countText(count)} added.`);
   }
